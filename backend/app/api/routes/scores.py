@@ -14,11 +14,17 @@ from app.models.score import Score
 from app.schemas.score import ScoreResponse
 from app.services.auth_service import get_current_user
 from app.models.user import User
-from app.services.jira_service import JiraService
-
 router = APIRouter()
 
-ALL_DIMENSIONS = ["execution", "performance", "hard_skills", "soft_skills", "culture", "evolution", "innovation"]
+ALL_DIMENSIONS = [
+    "resiliencia_evolutiva", "empatia_multifocal", "pensamento_critico",
+    "tomada_de_decisoes", "cocriacao_criatividade", "habilidades_tecnicas", "engajamento",
+]
+
+# Escala 1–4: 1=Necessita suporte | 2=Em desenvolvimento | 3=Performance sólida | 4=Performance destaque
+SCORE_MIN = 1.0
+SCORE_MAX = 4.0
+SCORE_BASE = 2.5  # ponto neutro
 
 
 def _recency_factor(event_date: datetime, ref: date) -> float:
@@ -44,34 +50,6 @@ async def calculate_scores(
     period_label = period or f"{today.year}-Q{(today.month - 1) // 3 + 1}"
     period_start = today - timedelta(days=90)
 
-    jira = JiraService()
-    # Usa jira_account_id vinculado diretamente (mais confiável que match por nome)
-    jira_data = await jira.get_member_metrics(
-        employee.name,
-        period_start,
-        today,
-        account_id=employee.jira_account_id,
-    )
-
-    base_scores = {d: 5.0 for d in ALL_DIMENSIONS}
-    if jira_data:
-        delivery_rate = jira_data.get("delivery_rate")
-        on_time_rate  = jira_data.get("on_time_rate")
-
-        if delivery_rate is not None:
-            if on_time_rate is not None:
-                # Execution = 60% taxa de entrega + 40% pontualidade (entregas no prazo)
-                base_scores["execution"] = min(10.0, delivery_rate * 6.0 + on_time_rate * 4.0)
-            else:
-                # Sem due dates cadastradas: usa apenas taxa de entrega
-                base_scores["execution"] = min(10.0, delivery_rate * 10.0)
-
-        total      = jira_data.get("total_assigned", 0)
-        bugs_total = jira_data.get("bugs_total", 0)
-        if total > 0:
-            bug_ratio = bugs_total / total
-            base_scores["performance"] = min(10.0, max(3.0, 7.0 - bug_ratio * 5.0))
-
     start_dt = datetime.combine(period_start, datetime.min.time()).replace(tzinfo=timezone.utc)
     events_result = await db.execute(
         select(BehaviorEvent).where(
@@ -84,25 +62,45 @@ async def calculate_scores(
     )
     events = events_result.scalars().all()
 
-    adjustments = {d: 0.0 for d in ALL_DIMENSIONS}
-    for ev in events:
-        rf = _recency_factor(ev.date, today)
-        adjustments[ev.dimension] = adjustments.get(ev.dimension, 0.0) + ev.impact * ev.confidence * rf
-    for d in adjustments:
-        adjustments[d] = max(-2.0, min(2.0, adjustments[d]))
-
     scores = []
     for dim in ALL_DIMENSIONS:
-        base = round(base_scores[dim], 2)
-        adj = round(adjustments[dim], 2)
-        final = round(max(0.0, min(10.0, base + adj)), 2)
+        # Filtrar eventos por dimensão
+        events_for_dim = [e for e in events if e.dimension == dim]
+
+        if not events_for_dim:
+            # Sem eventos: usar SCORE_BASE como valor neutro
+            base = SCORE_BASE
+            final = SCORE_BASE
+        else:
+            # Calcular total de peso (confidence × recency_factor)
+            total_weight = sum(e.confidence * _recency_factor(e.date, today) for e in events_for_dim)
+
+            if total_weight == 0:
+                # Sem peso relevante: usar SCORE_BASE
+                base = SCORE_BASE
+                final = SCORE_BASE
+            else:
+                # Média simples dos scores
+                base = sum(e.score for e in events_for_dim) / len(events_for_dim)
+
+                # Média ponderada: (score × confidence × recency_factor) / total_weight
+                weighted_sum = sum(
+                    e.score * e.confidence * _recency_factor(e.date, today)
+                    for e in events_for_dim
+                )
+                final = weighted_sum / total_weight
+
+        # Clampar entre 1.0 e 4.0
+        base = max(SCORE_MIN, min(SCORE_MAX, base))
+        final = max(SCORE_MIN, min(SCORE_MAX, final))
+
         score = Score(
             employee_id=employee_id,
             dimension=dim,
             period=period_label,
-            base_score=base,
-            contextual_adjustment=adj,
-            final_score=final,
+            base_score=round(base, 2),
+            contextual_adjustment=0.0,
+            final_score=round(final, 2),
         )
         db.add(score)
         scores.append(score)

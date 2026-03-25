@@ -16,7 +16,7 @@ import {
   getEvents, createEvent, expireEvent, deleteEvent, getEmployees,
   classifyEvent, type BehaviorEvent, type Employee, type AIClassification,
 } from "@/lib/api"
-import { DIMENSION_LABELS, formatDate } from "@/lib/utils"
+import { DIMENSION_LABELS, DIMENSION_CRITERIA, formatDate } from "@/lib/utils"
 import { toast } from "sonner"
 
 const DIMENSIONS = Object.entries(DIMENSION_LABELS)
@@ -37,7 +37,7 @@ function EventsContent() {
     description: "",
     type: "",
     dimension: "",
-    impact: "",
+    score: 2,
     confidence: "1.0",
     ai_suggested: false,
   })
@@ -65,7 +65,7 @@ function EventsContent() {
         ...f,
         type: result.tipo || f.type,
         dimension: result.dimensao || f.dimension,
-        impact: String(result.impacto_sugerido ?? f.impact),
+        score: result.score_sugerido ?? f.score,
         confidence: String(result.confianca_sugerida ?? f.confidence),
         ai_suggested: true,
       }))
@@ -86,12 +86,12 @@ function EventsContent() {
         description: form.description,
         type: form.type || "neutral",
         dimension: form.dimension || "execution",
-        impact: parseFloat(form.impact) || 0,
+        score: form.score,
         confidence: parseFloat(form.confidence) || 1.0,
         ai_suggested: form.ai_suggested,
       })
       setEvents((prev) => [ev, ...prev])
-      setForm({ employee_id: preselectedEmployee, description: "", type: "", dimension: "", impact: "", confidence: "1.0", ai_suggested: false })
+      setForm({ employee_id: preselectedEmployee, description: "", type: "", dimension: "", score: 2, confidence: "1.0", ai_suggested: false })
       setAiSuggestion(null)
       setShowForm(false)
       toast.success("Evento registrado com sucesso")
@@ -191,13 +191,13 @@ function EventsContent() {
                       {aiSuggestion.dimensao}
                     </Badge>
                     <Badge variant="outline" className="border-purple-300 text-purple-700">
-                      Impacto: {aiSuggestion.impacto_sugerido}
+                      Nota: {aiSuggestion.score_sugerido}/4
                     </Badge>
                   </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label>Tipo</Label>
                   <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
@@ -223,18 +223,35 @@ function EventsContent() {
                       ))}
                     </SelectContent>
                   </Select>
+                  {form.dimension && DIMENSION_CRITERIA[form.dimension] && (
+                    <ul className="mt-1 space-y-0.5">
+                      {DIMENSION_CRITERIA[form.dimension].map((c, i) => (
+                        <li key={i} className="text-xs text-muted-foreground flex gap-1">
+                          <span className="text-primary">•</span>{c}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Impacto (-2 a +2)</Label>
-                  <Input
-                    type="number"
-                    min="-2"
-                    max="2"
-                    step="0.5"
-                    value={form.impact}
-                    onChange={(e) => setForm({ ...form, impact: e.target.value })}
-                    placeholder="0"
-                  />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Nota (1 a 4)</Label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4].map((score) => (
+                    <Button
+                      key={score}
+                      type="button"
+                      variant={form.score === score ? "default" : "outline"}
+                      onClick={() => setForm({ ...form, score })}
+                      className="flex-1"
+                    >
+                      {score === 1 && "1 - Suporte"}
+                      {score === 2 && "2 - Desenvolvimento"}
+                      {score === 3 && "3 - Sólida"}
+                      {score === 4 && "4 - Destaque"}
+                    </Button>
+                  ))}
                 </div>
               </div>
 
@@ -286,7 +303,7 @@ function EventsContent() {
                 </div>
                 <p className="text-sm">{ev.description}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {formatDate(ev.date)} · Impacto: {ev.impact >= 0 ? "+" : ""}{ev.impact} · Confiança: {(ev.confidence * 100).toFixed(0)}%
+                  {formatDate(ev.date)} · Nota: {ev.score}/4 · Confiança: {(ev.confidence * 100).toFixed(0)}%
                 </p>
               </div>
               {!ev.expired && (

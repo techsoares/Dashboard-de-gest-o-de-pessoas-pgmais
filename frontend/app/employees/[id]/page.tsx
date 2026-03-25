@@ -22,7 +22,7 @@ import {
   calculateScores, updateEmployee,
   type Employee, type Score, type BehaviorEvent, type PDI, type Objective
 } from "@/lib/api"
-import { DIMENSION_LABELS, formatDate, formatScore, scoreColor, scoreBg } from "@/lib/utils"
+import { DIMENSION_LABELS, formatDate, formatScore, scoreColor, scoreBg, scoreLabel } from "@/lib/utils"
 import { toast } from "sonner"
 
 export default function EmployeeDetailPage() {
@@ -87,7 +87,7 @@ export default function EmployeeDetailPage() {
   const radarData = scores.map((s) => ({
     dimension: DIMENSION_LABELS[s.dimension] || s.dimension,
     score: s.final_score,
-    fullMark: 10,
+    fullMark: 4,
   }))
 
   const overallScore =
@@ -95,7 +95,7 @@ export default function EmployeeDetailPage() {
       ? scores.reduce((sum, s) => sum + s.final_score, 0) / scores.length
       : null
 
-  const gaps = scores.filter((s) => s.final_score < 6).sort((a, b) => a.final_score - b.final_score)
+  const gaps = scores.filter((s) => s.final_score < 2.5).sort((a, b) => a.final_score - b.final_score)
 
   if (loading) {
     return (
@@ -280,11 +280,14 @@ export default function EmployeeDetailPage() {
                     <span className="text-sm font-medium">
                       {DIMENSION_LABELS[s.dimension] || s.dimension}
                     </span>
-                    <span className={`text-lg font-bold ${scoreColor(s.final_score)}`}>
-                      {formatScore(s.final_score)}
-                    </span>
+                    <div className="text-right">
+                      <span className={`text-lg font-bold ${scoreColor(s.final_score)}`}>
+                        {formatScore(s.final_score)}
+                      </span>
+                      <p className={`text-xs ${scoreColor(s.final_score)}`}>{scoreLabel(s.final_score)}</p>
+                    </div>
                   </div>
-                  <Progress value={s.final_score * 10} className="h-1.5" />
+                  <Progress value={(s.final_score - 1) / 3 * 100} className="h-1.5" />
                   <div className="flex justify-between mt-1.5 text-xs text-muted-foreground">
                     <span>Base: {formatScore(s.base_score)}</span>
                     <span>

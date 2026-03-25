@@ -101,28 +101,36 @@ Descrição: "{description}"
 Retorne um JSON com a seguinte estrutura:
 {{
     "tipo": "positive" | "negative" | "neutral",
-    "dimensao": "execution" | "performance" | "hard_skills" | "soft_skills" | "culture" | "evolution" | "innovation",
-    "subcategoria": "<subcategoria específica dentro da dimensão>",
-    "impacto_sugerido": <float de -2.0 a 2.0>,
+    "dimensao": "resiliencia_evolutiva" | "empatia_multifocal" | "pensamento_critico" | "tomada_de_decisoes" | "cocriacao_criatividade" | "habilidades_tecnicas" | "engajamento",
+    "subcategoria": "<subcategoria específica dentro da dimensão, ex: 1.1, 2.3>",
+    "score_sugerido": <int de 1 a 4>,
     "confianca_sugerida": <float de 0.0 a 1.0>,
     "justificativa": "<explicação breve da classificação>"
 }}
 
-Diretrizes para impacto:
-- Eventos muito positivos: +1.5 a +2.0
-- Eventos positivos: +0.5 a +1.5
-- Eventos neutros: -0.3 a +0.3
-- Eventos negativos: -1.5 a -0.5
-- Eventos muito negativos: -2.0 a -1.5
+Escala de notas (1 a 4):
+- 1 = Necessita suporte
+- 2 = Em desenvolvimento
+- 3 = Performance sólida
+- 4 = Performance destaque
 
-Diretrizes para dimensão:
-- execution: entrega de tarefas, cumprimento de prazos, volume de trabalho
-- performance: qualidade do trabalho, eficiência, resultados alcançados
-- hard_skills: competências técnicas, conhecimento especializado
-- soft_skills: comunicação, trabalho em equipe, liderança, empatia
-- culture: alinhamento com valores da empresa, proatividade cultural
-- evolution: aprendizado, desenvolvimento pessoal, busca por crescimento
-- innovation: criatividade, propostas de melhoria, pensamento inovador""",
+Subcategorias por dimensão:
+- resiliencia_evolutiva: 1.1=Assume responsabilidade | 1.2=Solicita feedback | 1.3=Transforma falhas em oportunidades
+- empatia_multifocal: 2.1=Trata com respeito | 2.2=Adapta comunicação | 2.3=Equilibra necessidades
+- pensamento_critico: 3.1=Identifica problemas | 3.2=Avalia opções | 3.3=Contesta processos
+- tomada_de_decisoes: 4.1=Busca indicadores | 4.2=Age no tempo adequado | 4.3=Avisa quando bloqueado
+- cocriacao_criatividade: 5.1=Tenta coisas novas | 5.2=Traz ideias | 5.3=Trabalha em conjunto
+- habilidades_tecnicas: (sem subcategorias, use null)
+- engajamento: (sem subcategorias, use null)
+
+Dimensões e critérios da empresa:
+- resiliencia_evolutiva: assume responsabilidade por erros e acertos; solicita e aplica feedback; transforma falhas em oportunidades de autodesenvolvimento
+- empatia_multifocal: trata pessoas com respeito e integridade; adapta comunicação conforme público/contexto; equilibra necessidades de todos ao decidir
+- pensamento_critico: identifica problemas em potencial antes que afetem a empresa; avalia prós e contras de cada solução; contesta processos para gerar melhores resultados
+- tomada_de_decisoes: busca indicadores antes de decidir; age no tempo adequado considerando urgência; avisa rapidamente quando algo bloqueia o trabalho
+- cocriacao_criatividade: tenta coisas novas para resolver problemas; traz novas ideias para a área; trabalha em conjunto para implementar novidades
+- habilidades_tecnicas: conhecimento e domínio das competências específicas da função no grau esperado para o cargo
+- engajamento: envolvimento, dedicação e conexão com o trabalho, equipe e ambiente""",
             },
         ]
 
@@ -176,15 +184,14 @@ Escala:
         events_text = "\n".join(
             [
                 f"- [{e.get('type', 'neutral')}] [{e.get('dimension', '')}] "
-                f"{e.get('description', '')} (impacto: {e.get('impact', 0)})"
+                f"{e.get('description', '')} (nota: {e.get('score', 2)}/4)"
                 for e in events
             ]
         ) or "Nenhum evento registrado no período."
 
         scores_text = "\n".join(
             [
-                f"- {s.get('dimension', '')}: {s.get('final_score', 0)}/10 "
-                f"(base: {s.get('base_score', 0)}, ajuste: {s.get('contextual_score', 0)})"
+                f"- {s.get('dimension', '')}: {s.get('final_score', 0)}/4"
                 for s in scores
             ]
         ) or "Nenhum score calculado."
@@ -240,14 +247,14 @@ Diretrizes:
         events_text = "\n".join(
             [
                 f"- [{e.get('type')}] [{e.get('dimension')}] "
-                f"{e.get('description')} (impacto: {e.get('impact', 0)})"
+                f"{e.get('description')} (nota: {e.get('score', 2)}/4)"
                 for e in events
             ]
         ) or "Nenhum evento registrado."
 
         scores_text = "\n".join(
             [
-                f"- {s.get('dimension')}: {s.get('final_score', 0)}/10"
+                f"- {s.get('dimension')}: {s.get('final_score', 0)}/4"
                 for s in scores
             ]
         ) or "Nenhum score calculado."
@@ -357,8 +364,7 @@ Busque padrões como:
         Nenhuma informação é inventada ou inferida sem base nos dados.
         """
         scores_text = "\n".join(
-            [f"- {s.get('dimension')}: {s.get('final_score', 0):.1f}/10 "
-             f"(base: {s.get('base_score', 0):.1f}, ajuste contextual: {s.get('contextual_adjustment', 0):+.1f})"
+            [f"- {s.get('dimension')}: {s.get('final_score', 0):.1f}/4"
              for s in scores]
         ) or "Nenhum score calculado."
 
@@ -416,7 +422,7 @@ INSTRUÇÕES OBRIGATÓRIAS:
 2. Se não há eventos, não mencione comportamentos ou padrões comportamentais.
 3. Se os dados do Jira não estão disponíveis, não mencione produtividade de chamados.
 4. Alertas e recomendações devem ter base direta em dados fornecidos.
-5. Scores abaixo de 5.0 indicam área de atenção; acima de 7.0 indicam ponto forte.
+5. Scores abaixo de 2.5 indicam área de atenção; acima de 3.5 indicam ponto forte (escala 1-4).
 
 Retorne um JSON com esta estrutura exata:
 {{
@@ -444,7 +450,7 @@ Retorne um JSON com esta estrutura exata:
         gaps_text = "\n".join(
             [
                 f"- Dimensão: {g.get('dimension', '')}, "
-                f"Score atual: {g.get('current_score', 0)}/10, "
+                f"Score atual: {g.get('current_score', 0)}/4, "
                 f"Gap: {g.get('gap', '')}"
                 for g in gaps
             ]

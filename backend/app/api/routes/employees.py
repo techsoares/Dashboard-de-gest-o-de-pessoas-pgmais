@@ -15,8 +15,11 @@ from app.models.user import User
 
 router = APIRouter()
 
-DEFAULT_WEIGHTS = {"execution": 1.0, "performance": 1.0, "hard_skills": 1.0,
-                   "soft_skills": 1.0, "culture": 1.0, "evolution": 1.0, "innovation": 1.0}
+DEFAULT_WEIGHTS = {
+    "resiliencia_evolutiva": 1.0, "empatia_multifocal": 1.0, "pensamento_critico": 1.0,
+    "tomada_de_decisoes": 1.0, "cocriacao_criatividade": 1.0, "habilidades_tecnicas": 1.0,
+    "engajamento": 1.0,
+}
 
 
 def _to_response(emp: Employee) -> EmployeeResponse:

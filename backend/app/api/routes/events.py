@@ -53,7 +53,8 @@ async def create_event(
         type=data.type or "neutral",
         dimension=data.dimension or "execution",
         description=data.description,
-        impact=data.impact if data.impact is not None else 0.0,
+        score=data.score,
+        sub_criteria=data.sub_criteria,
         confidence=data.confidence,
         ai_suggested=data.ai_suggested,
     )

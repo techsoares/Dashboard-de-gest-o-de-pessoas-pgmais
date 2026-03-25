@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import String, Text, Float, Boolean, DateTime, ForeignKey
+from sqlalchemy import String, Text, Float, Boolean, DateTime, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -18,7 +18,8 @@ class BehaviorEvent(Base):
     type: Mapped[str] = mapped_column(String(50), nullable=False, default="neutral")
     dimension: Mapped[str] = mapped_column(String(50), nullable=False, default="execution")
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    impact: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    score: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    sub_criteria: Mapped[str | None] = mapped_column(String(10), nullable=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     ai_suggested: Mapped[bool] = mapped_column(Boolean, default=False)
     expired: Mapped[bool] = mapped_column(Boolean, default=False)

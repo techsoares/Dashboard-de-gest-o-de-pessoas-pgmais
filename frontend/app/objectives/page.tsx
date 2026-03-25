@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import {
   getEmployees, getObjectives, createObjective, updateObjective, deleteObjective,
-  createGoal, updateGoal, deleteGoal,
+  createGoal, updateGoal, deleteGoal, importObjectivesXlsx,
   type Employee, type Objective, type Goal, type ObjectiveCreate, type GoalCreate,
 } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { formatDate } from "@/lib/utils"
 import {
-  ChevronDown, ChevronRight, Plus, Trash2, Pencil, Target, CheckCircle2, X, Save,
+  ChevronDown, ChevronRight, Plus, Trash2, Pencil, Target, CheckCircle2, X, Save, Upload,
 } from "lucide-react"
 
 const STATUS_LABELS: Record<string, string> = {
@@ -43,6 +43,28 @@ function ObjectivesContent() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null)
+
+  // Import XLSX
+  const [importing, setImporting] = useState(false)
+
+  const handleImportXlsx = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file || !selectedEmployee) return
+    e.target.value = ""
+    setImporting(true)
+    try {
+      const result = await importObjectivesXlsx(selectedEmployee, file)
+      const msg = `Importado: ${result.imported_objectives} objetivo(s) e ${result.imported_goals} meta(s).`
+      showToast(result.errors.length ? `${msg} (${result.errors.length} erro(s))` : msg,
+        result.errors.length ? "error" : "success")
+      const updated = await getObjectives(selectedEmployee)
+      setObjectives(updated)
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Erro ao importar arquivo", "error")
+    } finally {
+      setImporting(false)
+    }
+  }
 
   // Objective form
   const [showObjForm, setShowObjForm] = useState(false)
@@ -216,9 +238,26 @@ function ObjectivesContent() {
           <p className="text-muted-foreground text-sm mt-1">Acompanhe os OKRs individuais de cada colaborador</p>
         </div>
         {selectedEmployee && (
-          <Button onClick={openCreateObj}>
-            <Plus className="h-4 w-4 mr-2" /> Novo Objetivo
-          </Button>
+          <div className="flex gap-2">
+            <label>
+              <input
+                type="file"
+                accept=".xlsx"
+                className="hidden"
+                onChange={handleImportXlsx}
+                disabled={importing}
+              />
+              <Button variant="outline" asChild>
+                <span className={importing ? "opacity-50 pointer-events-none cursor-not-allowed" : "cursor-pointer"}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  {importing ? "Importando..." : "Importar XLSX"}
+                </span>
+              </Button>
+            </label>
+            <Button onClick={openCreateObj}>
+              <Plus className="h-4 w-4 mr-2" /> Novo Objetivo
+            </Button>
+          </div>
         )}
       </div>
 

@@ -16,7 +16,7 @@ import {
   getEmployees, getLatestScores, calculateScores, generateScoreSummary,
   type Employee, type Score, type ScoreSummary, type JiraMetrics,
 } from "@/lib/api"
-import { DIMENSION_LABELS, DIMENSION_COLORS, formatScore, scoreColor } from "@/lib/utils"
+import { DIMENSION_LABELS, DIMENSION_COLORS, formatScore, scoreColor, scoreLabel } from "@/lib/utils"
 import { toast } from "sonner"
 
 const PERIODS = [
@@ -166,7 +166,7 @@ export default function ScoresPage() {
     scores.map(s => ({
       dimension: DIMENSION_LABELS[s.dimension] || s.dimension,
       score: s.final_score,
-      fullMark: 10,
+      fullMark: 4,
     }))
 
   const barData = (scores: Score[]) =>
@@ -290,7 +290,8 @@ export default function ScoresPage() {
                         <p className={`text-base font-bold ${scoreColor(s.final_score)}`}>
                           {formatScore(s.final_score)}
                         </p>
-                        <Progress value={s.final_score * 10} className="h-1 mt-1" />
+                        <p className={`text-[9px] ${scoreColor(s.final_score)}`}>{scoreLabel(s.final_score)}</p>
+                        <Progress value={(s.final_score - 1) / 3 * 100} className="h-1 mt-1" />
                       </div>
                     ))}
                   </div>
