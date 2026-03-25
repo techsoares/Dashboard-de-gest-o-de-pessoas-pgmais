@@ -1,5 +1,6 @@
 """Rotas de integração com Jira — busca de usuários, métricas de produtividade e diagnóstico."""
 
+import asyncio
 import logging
 from datetime import date, timedelta
 
@@ -208,6 +209,50 @@ async def debug_jira(
 
 # ── Produtividade do time ─────────────────────────────────────────────────────
 
+async def _fetch_employee_productivity(
+    emp: Employee,
+    jira: JiraService,
+    date_start: date,
+    date_end: date,
+) -> dict:
+    """Busca produtividade de um employee (helper para paralelização)."""
+    if not emp.jira_account_id:
+        return {
+            "employee_id":       emp.id,
+            "employee_name":     emp.name,
+            "employee_role":     emp.role,
+            "employee_dept":     emp.department,
+            "jira_account_id":   None,
+            "jira_display_name": None,
+            "not_linked":        True,
+        }
+
+    try:
+        issues = await jira.get_issues(emp.jira_account_id, date_start, date_end)
+        return {
+            "employee_id":       emp.id,
+            "employee_name":     emp.name,
+            "employee_role":     emp.role,
+            "employee_dept":     emp.department,
+            "jira_account_id":   emp.jira_account_id,
+            "jira_display_name": emp.jira_display_name,
+            "not_linked":        False,
+            **issues,
+        }
+    except Exception as e:
+        logger.error(f"Erro produtividade Jira para {emp.name}: {e}")
+        return {
+            "employee_id":       emp.id,
+            "employee_name":     emp.name,
+            "employee_role":     emp.role,
+            "employee_dept":     emp.department,
+            "jira_account_id":   emp.jira_account_id,
+            "jira_display_name": emp.jira_display_name,
+            "not_linked":        False,
+            "error":             str(e),
+        }
+
+
 @router.get("/productivity")
 async def get_team_productivity(
     days: int = Query(default=365, ge=7, le=730, description="Período em dias"),
@@ -225,44 +270,13 @@ async def get_team_productivity(
     employees = result.scalars().all()
 
     jira = _get_jira()
-    productivity = []
 
-    for emp in employees:
-        if emp.jira_account_id:
-            try:
-                issues = await jira.get_issues(emp.jira_account_id, date_start, date_end)
-                productivity.append({
-                    "employee_id":       emp.id,
-                    "employee_name":     emp.name,
-                    "employee_role":     emp.role,
-                    "employee_dept":     emp.department,
-                    "jira_account_id":   emp.jira_account_id,
-                    "jira_display_name": emp.jira_display_name,
-                    "not_linked":        False,
-                    **issues,
-                })
-            except Exception as e:
-                logger.error(f"Erro produtividade Jira para {emp.name}: {e}")
-                productivity.append({
-                    "employee_id":       emp.id,
-                    "employee_name":     emp.name,
-                    "employee_role":     emp.role,
-                    "employee_dept":     emp.department,
-                    "jira_account_id":   emp.jira_account_id,
-                    "jira_display_name": emp.jira_display_name,
-                    "not_linked":        False,
-                    "error":             str(e),
-                })
-        else:
-            productivity.append({
-                "employee_id":       emp.id,
-                "employee_name":     emp.name,
-                "employee_role":     emp.role,
-                "employee_dept":     emp.department,
-                "jira_account_id":   None,
-                "jira_display_name": None,
-                "not_linked":        True,
-            })
+    # Executa todas as buscas Jira em paralelo
+    tasks = [
+        _fetch_employee_productivity(emp, jira, date_start, date_end)
+        for emp in employees
+    ]
+    productivity = await asyncio.gather(*tasks)
 
     return productivity
 
@@ -287,6 +301,7 @@ async def get_employee_productivity(
     date_start = _parse_date_param(date_from, date_end - timedelta(days=days))
 
     jira = _get_jira()
+    resolved_display_name = emp.jira_display_name
 
     if emp.jira_account_id:
         account_id = emp.jira_account_id
@@ -298,6 +313,12 @@ async def get_employee_productivity(
                 detail="Usuário não encontrado no Jira. Vincule manualmente na tela de Admin.",
             )
         account_id = user["accountId"]
+        resolved_display_name = user["displayName"]
+        # Persista o jira_account_id e jira_display_name resolvidos
+        emp.jira_account_id = account_id
+        emp.jira_display_name = resolved_display_name
+        await db.commit()
+        logger.info(f"Salvou Jira link para {emp.name}: {account_id}")
 
     issues = await jira.get_issues(account_id, date_start, date_end)
     return {
@@ -306,7 +327,7 @@ async def get_employee_productivity(
         "employee_role":     emp.role,
         "employee_dept":     emp.department,
         "jira_account_id":   account_id,
-        "jira_display_name": emp.jira_display_name,
+        "jira_display_name": resolved_display_name,
         "not_linked":        False,
         **issues,
     }

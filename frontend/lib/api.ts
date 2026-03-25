@@ -1,3 +1,29 @@
+// Dimensions and Types
+export type Dimension =
+  | "resiliencia_evolutiva"
+  | "empatia_multifocal"
+  | "pensamento_critico"
+  | "tomada_de_decisoes"
+  | "cocriacao_criatividade"
+  | "habilidades_tecnicas"
+  | "engajamento"
+
+export const DIMENSION_LABELS: Record<Dimension, string> = {
+  resiliencia_evolutiva: "Resiliência Evolutiva",
+  empatia_multifocal: "Empatia Multifocal",
+  pensamento_critico: "Pensamento Crítico",
+  tomada_de_decisoes: "Tomada de Decisões",
+  cocriacao_criatividade: "Co-criação e Criatividade",
+  habilidades_tecnicas: "Habilidades Técnicas",
+  engajamento: "Engajamento",
+}
+
+export interface RadarData {
+  dimension: string
+  score: number
+  fullMark: number
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1"
 
 function getToken() {
@@ -128,6 +154,28 @@ export const updateGoal = (objectiveId: string, goalId: string, data: Partial<Go
 export const deleteGoal = (objectiveId: string, goalId: string) =>
   fetchApi<void>(`/objectives/${objectiveId}/goals/${goalId}`, { method: "DELETE" })
 
+export const importObjectivesXlsx = async (
+  employeeId: string,
+  file: File,
+): Promise<{ imported_objectives: number; imported_goals: number; errors: string[] }> => {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+  const form = new FormData()
+  form.append("file", file)
+  const res = await fetch(
+    `${API_BASE}/objectives/import?employee_id=${encodeURIComponent(employeeId)}`,
+    {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    },
+  )
+  if (!res.ok) {
+    const err = await res.text().catch(() => "Erro desconhecido")
+    throw new Error(`${res.status}: ${err}`)
+  }
+  return res.json()
+}
+
 // Types
 export interface Employee {
   id: string
@@ -160,7 +208,7 @@ export interface BehaviorEvent {
   type: "positive" | "negative" | "neutral"
   dimension: string
   description: string
-  impact: number
+  score: number
   confidence: number
   ai_suggested: boolean
   expired: boolean
@@ -173,7 +221,7 @@ export interface BehaviorEventCreate {
   type?: string
   dimension?: string
   description: string
-  impact?: number
+  score?: number
   confidence?: number
   ai_suggested?: boolean
 }
@@ -328,11 +376,30 @@ export interface ScoreSummary {
 export const searchJiraUsers = (query: string) =>
   fetchApi<JiraUser[]>(`/jira/users/search?query=${encodeURIComponent(query)}`)
 
-export const getTeamProductivity = (days = 90) =>
-  fetchApi<JiraProductivity[]>(`/jira/productivity?days=${days}`)
+export const getTeamProductivity = (
+  days = 365,
+  dateFrom?: string,
+  dateTo?: string,
+) => {
+  const params = new URLSearchParams()
+  params.set("days", days.toString())
+  if (dateFrom) params.set("date_from", dateFrom)
+  if (dateTo) params.set("date_to", dateTo)
+  return fetchApi<JiraProductivity[]>(`/jira/productivity?${params.toString()}`)
+}
 
-export const getEmployeeProductivity = (employeeId: string, days = 90) =>
-  fetchApi<JiraProductivity>(`/jira/productivity/${employeeId}?days=${days}`)
+export const getEmployeeProductivity = (
+  employeeId: string,
+  days = 365,
+  dateFrom?: string,
+  dateTo?: string,
+) => {
+  const params = new URLSearchParams()
+  params.set("days", days.toString())
+  if (dateFrom) params.set("date_from", dateFrom)
+  if (dateTo) params.set("date_to", dateTo)
+  return fetchApi<JiraProductivity>(`/jira/productivity/${employeeId}?${params.toString()}`)
+}
 
 export interface JiraUser {
   accountId: string

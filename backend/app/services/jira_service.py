@@ -253,7 +253,7 @@ class JiraService:
                 except (ValueError, TypeError):
                     pass
         avg_score_atribuido = (
-            round(sum(scores_atribuidos) / len(scores_atribuidos), 1)  # type: ignore[no-matching-overload]
+            round(sum(scores_atribuidos) / len(scores_atribuidos), 1)
             if scores_atribuidos else None
         )
 
@@ -282,7 +282,7 @@ class JiraService:
                     lead_times.append(delta.total_seconds() / 86400)
 
         avg_lead_time_days = (
-            round(sum(lead_times) / len(lead_times), 1)  # type: ignore[no-matching-overload]
+            round(sum(lead_times) / len(lead_times), 1)
             if lead_times else None
         )
 
@@ -304,11 +304,11 @@ class JiraService:
                     late_deliveries = late_deliveries + 1  # type: ignore[operator]
 
         late_deliveries_rate = (
-            round(late_deliveries / done_with_duedate, 2)  # type: ignore[no-matching-overload]
+            round(late_deliveries / done_with_duedate, 2)
             if done_with_duedate > 0 else None
         )
         on_time_rate = (
-            round(1.0 - late_deliveries_rate, 2)  # type: ignore[no-matching-overload]
+            round(1.0 - late_deliveries_rate, 2)
             if late_deliveries_rate is not None else None
         )
 
@@ -328,7 +328,7 @@ class JiraService:
             "total_assigned":        total,
             "total_done":            done,
             "total_in_progress":     total - done,
-            "delivery_rate":         round(float(done) / float(total), 2) if total > 0 else None,  # type: ignore[no-matching-overload]
+            "delivery_rate":         round(float(done) / float(total), 2) if total > 0 else None,
             "avg_lead_time_days":    avg_lead_time_days,
             "avg_score_atribuido":   avg_score_atribuido,
             "done_with_duedate":     done_with_duedate,
@@ -340,21 +340,6 @@ class JiraService:
             "issues_by_type":        type_counts,
             "issues_by_activity":    activity_counts,
             "sprints":               sorted(sprints),
-            "done_issues":           [
-                {
-                    "key":         i.get("key"),
-                    "summary":     i.get("fields", {}).get("summary", ""),
-                    "type":        i.get("fields", {}).get("issuetype", {}).get("name", ""),
-                    "activity":    (i.get("fields", {}).get("customfield_10460") or {}).get("value", ""),
-                    "duedate":     i.get("fields", {}).get("duedate"),
-                    "resolutiondate": (
-                        i.get("fields", {}).get("resolutiondate")
-                        or i.get("fields", {}).get("statuscategorychangedate")
-                    ),
-                    "score_atribuido": i.get("fields", {}).get("customfield_10868"),
-                }
-                for i in done_issues
-            ],
         }
 
     async def _search_issues(
