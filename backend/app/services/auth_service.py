@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 import bcrypt
 from jose import JWTError, jwt
@@ -49,16 +49,34 @@ async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    """MVP: aceita sem token, retornando usuário padrão."""
+    """Retorna o usuário autenticado ou falha com 401 sem credenciais válidas."""
     if not token:
-        return await _get_or_create_default_user(db)
+        raise HTTPException(
+            status_code=401,
+            detail="Autenticação obrigatória. Faça login e informe um token Bearer.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
         user_id = payload.get("sub")
         if not user_id:
-            return await _get_or_create_default_user(db)
+            raise HTTPException(
+                status_code=401,
+                detail="Token inválido: sub ausente.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         result = await db.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
-        return user or await _get_or_create_default_user(db)
+        if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="Token inválido: usuário não encontrado.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return user
     except JWTError:
-        return await _get_or_create_default_user(db)
+        raise HTTPException(
+            status_code=401,
+            detail="Token inválido ou expirado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )

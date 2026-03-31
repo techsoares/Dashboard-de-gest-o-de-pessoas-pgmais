@@ -122,8 +122,11 @@ Todas as chamadas `/api/v1/*` são repassadas automaticamente pelo Next.js para 
 6. Gere resumos de 1:1 com IA em **1:1**
 7. Crie PDIs SMART em **PDI**
 
-> **Nota:** Para o MVP, a autenticação JWT está implementada no backend mas o frontend não exige login (token não é enviado). Para habilitar auth no frontend, implemente a tela de login e armazene o token no `localStorage`.
-
+> **Nota de segurança:** Agora a autenticação JWT é obrigatória para acessar os endpoints de dados (`/api/v1/employees`, `/events`, `/scores`, `/pdis`, `/one-on-ones`, `/ai`, `/objectives`, `/jira`).
+> - o backend requer `Authorization: Bearer <token>` em todas as rotas protegidas
+> - as rotas `/api/v1/auth/login` e `/api/v1/auth/register` permanecem abertas
+> - evite commitar `.env` (já está em `.gitignore`)
+>
 ---
 
 ## Funcionalidades do MVP
